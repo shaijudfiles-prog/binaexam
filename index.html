@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>חידון בינה מלאכותית</title>
+
+  <!-- Tailwind (CDN) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- SheetJS (XLSX) for Excel export -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <style>
+    /* fallback small tweaks */
+    body { background: linear-gradient(135deg, rgb(239,246,255), rgb(250,245,255)); }
+    button:focus { outline: none; }
+  </style>
+</head>
+
+<body class="min-h-screen p-4">
+  <div class="max-w-3xl mx-auto">
+
+    <!-- STAGE: NAME -->
+    <section id="stage-name" class="bg-white rounded-2xl shadow-xl p-8 mt-20">
+      <div class="text-center mb-8">
+        <h1 class="text-4xl font-bold text-gray-800 mb-2">חידון בינה מלאכותית</h1>
+        <p class="text-gray-600">בדוק את הידע שלך על AI!</p>
+      </div>
+
+      <div class="space-y-6">
+        <div>
+          <label class="block text-lg font-medium text-gray-700 mb-2">מה שמך?</label>
+          <input id="nameInput" type="text"
+                 class="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-blue-500 text-lg"
+                 placeholder="הכנס את שמך כאן" />
+        </div>
+
+        <button id="startBtn"
+                class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-6 rounded-lg transition duration-200 text-lg">
+          התחל חידון
+        </button>
+      </div>
+    </section>
+
+    <!-- STAGE: QUIZ -->
+    <section id="stage-quiz" class="hidden bg-white rounded-2xl shadow-xl p-8 mt-10">
+      <div class="mb-6">
+        <div class="flex justify-between items-center mb-4">
+          <span id="qCounter" class="text-sm font-medium text-gray-600"></span>
+          <span id="studentTag" class="text-sm font-medium text-blue-600"></span>
+        </div>
+
+        <div class="w-full bg-gray-200 rounded-full h-2">
+          <div id="progressBar" class="bg-blue-600 h-2 rounded-full transition-all duration-300" style="width:0%"></div>
+        </div>
+      </div>
+
+      <h2 id="questionText" class="text-2xl font-bold text-gray-800 mb-6"></h2>
+
+      <div id="optionsWrap" class="space-y-3"></div>
+    </section>
+
+    <!-- STAGE: RESULTS -->
+    <section id="stage-results" class="hidden bg-white rounded-2xl shadow-xl p-8 mt-10">
+      <div class="text-center mb-8">
+        <h2 class="text-3xl font-bold text-gray-800 mb-4">תוצאות החידון</h2>
+        <p id="helloText" class="text-xl text-gray-600 mb-6"></p>
+
+        <div class="mb-8">
+          <div class="inline-flex items-center justify-center w-32 h-32 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 text-white mb-4">
+            <span id="scoreText" class="text-5xl font-bold">0</span>
+          </div>
+          <p id="scoreMsg" class="text-2xl font-semibold text-gray-700"></p>
+        </div>
+
+        <div class="bg-gray-50 rounded-lg p-6 mb-6 text-right">
+          <h3 class="font-bold text-lg mb-4 text-gray-800">סיכום תשובות:</h3>
+          <div id="summaryWrap" class="space-y-2"></div>
+        </div>
+
+        <div class="flex gap-4">
+          <button id="downloadBtn"
+                  class="flex-1 bg-green-600 hover:bg-green-700 text-white font-bold py-4 px-6 rounded-lg transition duration-200 flex items-center justify-center gap-2">
+            <span>⬇</span>
+            הורד קובץ אקסל
+          </button>
+          <button id="restartBtn"
+                  class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-6 rounded-lg transition duration-200">
+            התחל מחדש
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    // ---- Data ----
+    const questions = [
+      {
+        id: 1,
+        question: "מהי בינה מלאכותית (AI)?",
+        options: [
+          "תוכנה שמחקה יכולות אנושיות כמו למידה וקבלת החלטות",
+          "מחשב מתקדם במיוחד",
+          "רובוט פיזי בלבד",
+          "שפת תכנות חדשה"
+        ],
+        correct: 0
+      },
+      {
+        id: 2,
+        question: "מהי למידת מכונה (Machine Learning)?",
+        options: [
+          "הוראת מחשבים בשיטות מסורתיות",
+          "יכולת של מחשבים ללמוד מנתונים ולשפר ביצועים",
+          "שפה שמחשבים משתמשים בה",
+          "תהליך של תיקון באגים"
+        ],
+        correct: 1
+      },
+      {
+        id: 3,
+        question: "איזה מהדוגמאות הבאות היא שימוש של AI בחיי היומיום?",
+        options: [
+          "מקלדת מחשב",
+          "מסך טלפון",
+          "המלצות בנטפליקס או ביוטיוב",
+          "כבל חשמל"
+        ],
+        correct: 2
+      },
+      {
+        id: 4,
+        question: "מהי רשת נוירונים מלאכותית?",
+        options: [
+          "רשת של מחשבים מחוברים",
+          "מודל חישובי המחקה את המוח האנושי",
+          "סוג של אינטרנט מהיר",
+          "כבל מיוחד למחשבים"
+        ],
+        correct: 1
+      },
+      {
+        id: 5,
+        question: "מהו ChatGPT?",
+        options: [
+          "משחק מחשב",
+          "רשת חברתית חדשה",
+          "מודל שפה גדול שיכול לנהל שיחות ולעזור במשימות",
+          "תוכנת עריכת תמונות"
+        ],
+        correct: 2
+      },
+      {
+        id: 6,
+        question: "מהי אחת האתגרים האתיים של בינה מלאכותית?",
+        options: [
+          "צריכת חשמל גבוהה",
+          "הטיות (Bias) באלגוריתמים ופגיעה בפרטיות",
+          "מחיר גבוה של מחשבים",
+          "קושי בתכנות"
+        ],
+        correct: 1
+      },
+      {
+        id: 7,
+        question: "מהו ההבדל בין AI חלשה ל-AI חזקה?",
+        options: [
+          "AI חלשה יכולה לבצע משימה אחת, AI חזקה יכולה לחשוב כמו אדם בכל תחום",
+          "AI חלשה זולה יותר מ-AI חזקה",
+          "AI חלשה מיושנת, AI חזקה חדשה",
+          "אין הבדל ביניהן"
+        ],
+        correct: 0
+      },
+      {
+        id: 8,
+        question: "מהו עיבוד שפה טבעית (NLP)?",
+        options: [
+          "שפת תכנות חדשה",
+          "יכולת של מחשבים להבין ולעבד שפה אנושית",
+          "תרגום בין שפות תכנות",
+          "דרך לכתוב קוד מהיר יותר"
+        ],
+        correct: 1
+      },
+      {
+        id: 9,
+        question: "איזה מקצוע עשוי להיות מושפע מבינה מלאכותית?",
+        options: [
+          "רק מקצועות טכנולוגיים",
+          "אף מקצוע לא יושפע",
+          "כמעט כל המקצועות, כולל רפואה, משפטים, אמנות ועוד",
+          "רק מקצועות פיזיים"
+        ],
+        correct: 2
+      },
+      {
+        id: 10,
+        question: "מהי ראייה ממוחשבת (Computer Vision)?",
+        options: [
+          "משקפיים חכמות",
+          "יכולת של מחשבים לזהות ולהבין תמונות וסרטונים",
+          "מסך מחשב איכותי",
+          "תוכנה לעיצוב גרפי"
+        ],
+        correct: 1
+      }
+    ];
+
+    // ---- State ----
+    let stage = "name";
+    let studentName = "";
+    let currentQuestion = 0;
+    let answers = {}; // key: index -> optionIndex
+    let score = 0;
+
+    // ---- Elements ----
+    const stageNameEl = document.getElementById("stage-name");
+    const stageQuizEl = document.getElementById("stage-quiz");
+    const stageResultsEl = document.getElementById("stage-results");
+
+    const nameInput = document.getElementById("nameInput");
+    const startBtn = document.getElementById("startBtn");
+
+    const qCounter = document.getElementById("qCounter");
+    const studentTag = document.getElementById("studentTag");
+    const progressBar = document.getElementById("progressBar");
+    const questionText = document.getElementById("questionText");
+    const optionsWrap = document.getElementById("optionsWrap");
+
+    const helloText = document.getElementById("helloText");
+    const scoreText = document.getElementById("scoreText");
+    const scoreMsg = document.getElementById("scoreMsg");
+    const summaryWrap = document.getElementById("summaryWrap");
+    const downloadBtn = document.getElementById("downloadBtn");
+    const restartBtn = document.getElementById("restartBtn");
+
+    // ---- Helpers ----
+    function showStage(next) {
+      stage = next;
+      stageNameEl.classList.toggle("hidden", stage !== "name");
+      stageQuizEl.classList.toggle("hidden", stage !== "quiz");
+      stageResultsEl.classList.toggle("hidden", stage !== "results");
+    }
+
+    function renderQuestion() {
+      const q = questions[currentQuestion];
+
+      qCounter.textContent = `שאלה ${currentQuestion + 1} מתוך ${questions.length}`;
+      studentTag.textContent = studentName;
+
+      const pct = ((currentQuestion + 1) / questions.length) * 100;
+      progressBar.style.width = `${pct}%`;
+
+      questionText.textContent = q.question;
+
+      optionsWrap.innerHTML = "";
+      q.options.forEach((opt, idx) => {
+        const btn = document.createElement("button");
+        btn.className =
+          "w-full text-right px-6 py-4 bg-gray-50 hover:bg-blue-50 border-2 border-gray-200 hover:border-blue-400 rounded-lg transition duration-200 text-lg font-medium text-gray-700 hover:text-blue-700";
+        btn.textContent = opt;
+        btn.addEventListener("click", () => handleAnswer(idx));
+        optionsWrap.appendChild(btn);
+      });
+    }
+
+    function handleAnswer(optionIndex) {
+      answers[currentQuestion] = optionIndex;
+
+      if (currentQuestion < questions.length - 1) {
+        currentQuestion += 1;
+        renderQuestion();
+      } else {
+        computeScore();
+        renderResults();
+        showStage("results");
+      }
+    }
+
+    function computeScore() {
+      let finalScore = 0;
+      questions.forEach((q, idx) => {
+        if (answers[idx] === q.correct) finalScore += 10;
+      });
+      score = finalScore;
+    }
+
+    function renderResults() {
+      helloText.textContent = `שלום ${studentName}!`;
+      scoreText.textContent = String(score);
+
+      let msg = "כדאי לחזור על החומר 📚";
+      if (score >= 90) msg = "מצוין! 🌟";
+      else if (score >= 70) msg = "טוב מאוד! 👏";
+      else if (score >= 50) msg = "לא רע! 💪";
+      scoreMsg.textContent = msg;
+
+      summaryWrap.innerHTML = "";
+      questions.forEach((q, idx) => {
+        const row = document.createElement("div");
+        row.className = "flex items-center justify-between text-sm";
+
+        const label = document.createElement("span");
+        label.className = "text-gray-700";
+        label.textContent = `שאלה ${idx + 1}`;
+
+        const mark = document.createElement("span");
+        const ok = answers[idx] === q.correct;
+        mark.textContent = ok ? "✅" : "❌";
+        mark.className = ok ? "text-green-600" : "text-red-600";
+
+        row.appendChild(label);
+        row.appendChild(mark);
+        summaryWrap.appendChild(row);
+      });
+    }
+
+    function downloadExcel() {
+      const date = new Date().toLocaleDateString("he-IL");
+
+      const row = {
+        "שם": studentName,
+        "תאריך": date,
+        "שאלה 1": answers[0] !== undefined ? (answers[0] + 1) : "",
+        "שאלה 2": answers[1] !== undefined ? (answers[1] + 1) : "",
+        "שאלה 3": answers[2] !== undefined ? (answers[2] + 1) : "",
+        "שאלה 4": answers[3] !== undefined ? (answers[3] + 1) : "",
+        "שאלה 5": answers[4] !== undefined ? (answers[4] + 1) : "",
+        "שאלה 6": answers[5] !== undefined ? (answers[5] + 1) : "",
+        "שאלה 7": answers[6] !== undefined ? (answers[6] + 1) : "",
+        "שאלה 8": answers[7] !== undefined ? (answers[7] + 1) : "",
+        "שאלה 9": answers[8] !== undefined ? (answers[8] + 1) : "",
+        "שאלה 10": answers[9] !== undefined ? (answers[9] + 1) : "",
+        "ציון": score
+      };
+
+      const ws = XLSX.utils.json_to_sheet([row]);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "תוצאות");
+
+      const safeName = studentName.trim().replace(/[\\/:*?"<>|]/g, "_") || "student";
+      XLSX.writeFile(wb, `${safeName}_AI_Quiz.xlsx`);
+    }
+
+    function restartQuiz() {
+      stage = "name";
+      studentName = "";
+      currentQuestion = 0;
+      answers = {};
+      score = 0;
+      nameInput.value = "";
+      showStage("name");
+      nameInput.focus();
+    }
+
+    function startQuiz() {
+      const name = nameInput.value.trim();
+      if (!name) return;
+      studentName = name;
+      currentQuestion = 0;
+      answers = {};
+      score = 0;
+      showStage("quiz");
+      renderQuestion();
+    }
+
+    // ---- Events ----
+    startBtn.addEventListener("click", startQuiz);
+    nameInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") startQuiz();
+    });
+    downloadBtn.addEventListener("click", downloadExcel);
+    restartBtn.addEventListener("click", restartQuiz);
+
+    // init
+    showStage("name");
+    nameInput.focus();
+  </script>
+</body>
+</html>
